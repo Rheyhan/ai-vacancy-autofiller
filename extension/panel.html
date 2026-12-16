@@ -1,8 +1,194 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><title>Job AI Filler</title>
-<style>
-#settings select,#settings input{width:100%;padding:8px;margin:4px 0 9px;border:1px solid #97aebb;border-radius:6px}
-*{box-sizing:border-box}body{margin:0 auto;max-width:620px;padding:22px;color:#163747;font:15px/1.45 'Segoe UI',sans-serif}h1{font-size:25px;letter-spacing:-.7px;margin:0}p{color:#476271;margin:8px 0 16px}summary,label{font-weight:600;cursor:pointer}input,button,textarea,select{font:inherit;accent-color:#006c64}button{cursor:pointer;border:none;background:#006c64;color:white;padding:10px 16px;font-weight:600;border-radius:7px}button:disabled{opacity:.6;cursor:wait}#clear{background:white;color:#735056}textarea,.answer{width:100%;resize:vertical;border:1px solid #97aebb;padding:8px;border-radius:6px;margin:6px 0}details{padding:14px;background:#edf5f6;border-radius:9px;margin-bottom:12px}#file{width:100%;margin-top:12px}#status{overflow-wrap:anywhere}section{border-top:1px solid #ccdadd;padding:11px 0;overflow-wrap:anywhere}footer{position:sticky;bottom:0;padding:12px 0;background:white}#fill{width:100%}small{display:block;color:#476271}input[type=checkbox]{width:17px;height:17px;vertical-align:middle;margin:0 9px 3px 0}
-</style><h1>Job AI Filler</h1><p>Review each answer before filling. You handle Next and Submit.</p>
-<details id="settings"><summary>AI provider settings</summary><label for="provider">Provider</label><select id="provider"><option value="gemini">Google Gemini API</option><option value="openai">OpenAI-compatible custom endpoint</option></select><label for="endpoint">API endpoint</label><input id="endpoint" autocomplete="url"><small id="endpointHint"></small><label for="model">Model</label><input id="model" value="gemini-2.5-flash" autocomplete="off"><label for="apiKey">API key</label><input id="apiKey" type="password" autocomplete="off"><small>Your profile and scanned form fields are sent to this provider. Your API key is stored in extension sync storage.</small><button id="saveSettings">Save provider settings</button></details>
-<details open id="source"><summary>Application profile</summary><input id="file" type="file" accept=".txt,.json,.md"><textarea id="profile" rows="6" aria-label="Profile" placeholder="Paste your résumé or import TXT, JSON or Markdown"></textarea><small>Use a copy without identity numbers or references. Profile text is kept for this session. Selected fields are sent to your configured AI provider.</small></details>
-<button id="scan">Scan application</button> <button id="clear">Clear profile</button><p id="status" role="status"></p><main></main><footer hidden><small>Only selected fields will change. Sites can save edits immediately.</small><button id="fill">Fill selected fields</button></footer><script type="module" src="panel.js"></script></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Job AI Filler</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <polyline points="9 15 11 17 15 13"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>Job AI Filler</h1>
+        <p id="pageSubtitle" class="subtitle">Checking active tab…</p>
+      </div>
+    </div>
+    <button id="openSettingsBtn" type="button" class="icon-btn" aria-label="AI provider settings" title="AI provider settings">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
+    </button>
+  </header>
+
+  <main>
+    <!-- MAIN VIEW -->
+    <div id="viewMain">
+      <div class="status-card" role="status" aria-atomic="true">
+        <h2 id="statusTitle">Checking your profile…</h2>
+        <p id="status" class="status-sub"></p>
+      </div>
+
+      <button id="openProfileBtn" type="button" class="btn-primary" hidden>Add profile</button>
+      <button id="scan" type="button" class="btn-primary" hidden>
+        <span id="scanLabel">Fill application</span>
+      </button>
+
+      <button id="stopBtn" type="button" class="btn-danger-text btn-full" hidden>
+        Stop filling
+      </button>
+
+      <div id="reviewBox" class="review-wrap" hidden>
+        <div class="review-head">
+          <div class="filter-tabs" role="group" aria-label="Filter scanned fields">
+            <button id="tabMatched" type="button" class="tab-btn active" aria-pressed="true">Filled (0)</button>
+            <button id="tabEmpty" type="button" class="tab-btn" aria-pressed="false">Empty (0)</button>
+            <button id="tabSteps" type="button" class="tab-btn" aria-pressed="false">Steps (0)</button>
+          </div>
+          <button id="toggleAllBtn" type="button" class="link-btn" hidden>Toggle all</button>
+        </div>
+        <div id="reviewList" class="review-list" role="region" aria-label="Field results"></div>
+      </div>
+
+      <button id="fill" type="button" class="btn-primary" hidden>
+        <span>Fill selected fields</span>
+      </button>
+
+      <div class="preferences">
+        <fieldset>
+          <legend>Fill mode</legend>
+          <div class="modes">
+            <label><input type="radio" name="mode" id="agenticToggle" checked>Auto-fill</label>
+            <label><input type="radio" name="mode" id="reviewMode">Review first</label>
+          </div>
+          <p id="modeHint" class="hint"></p>
+        </fieldset>
+        <div class="split-row">
+          <div>
+            <div class="row-title">
+              <span id="aiLabel">AI matching</span>
+              <span id="aiModeBadge" class="tag">Setup</span>
+            </div>
+            <div id="aiModeSub" class="row-sub">Configure Gemini or a custom endpoint</div>
+          </div>
+          <button id="footerSettingsBtn" type="button" class="link-btn">Set up AI</button>
+          <label class="switch" for="useAiToggle" hidden>
+            <input id="useAiToggle" type="checkbox" aria-labelledby="aiLabel" aria-describedby="aiModeSub">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="split-row" id="profileRow" hidden>
+          <div>
+            <div class="row-title">Application profile</div>
+            <div class="row-sub" id="profileChip"></div>
+          </div>
+          <button id="editProfileBtn" type="button" class="link-btn">Edit profile</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROFILE VIEW -->
+    <div id="viewProfile" hidden>
+      <div class="subview-head">
+        <button id="backFromProfileBtn" type="button" class="icon-btn" aria-label="Back to main view">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"/>
+          </svg>
+        </button>
+        <h2 class="subview-title">Application profile</h2>
+      </div>
+
+      <div class="field-group">
+        <label for="file">Import a .txt, .json or .md file</label>
+        <input id="file" type="file" accept=".txt,.json,.md" class="input-control">
+      </div>
+
+      <div class="field-group">
+        <label for="profile">Resume or profile data</label>
+        <textarea id="profile" rows="8" class="input-control" placeholder="Paste your resume or JSON profile here"></textarea>
+        <small class="hint">Saved automatically in this browser. Leave out ID numbers and references.</small>
+        <small class="hint" id="profileCount"></small>
+      </div>
+
+      <div class="btn-row">
+        <button id="doneProfileBtn" type="button" class="btn-primary">Done</button>
+        <button id="clearProfileBtn" type="button" class="btn-danger-text">Clear profile</button>
+      </div>
+      <p id="profileStatus" class="status-note" role="status"></p>
+    </div>
+
+    <!-- AI SETTINGS VIEW -->
+    <div id="viewSettings" hidden>
+      <div class="subview-head">
+        <button id="backFromSettingsBtn" type="button" class="icon-btn" aria-label="Back to main view">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"/>
+          </svg>
+        </button>
+        <h2 class="subview-title">AI provider settings</h2>
+      </div>
+
+      <div class="field-group">
+        <label for="provider">Provider</label>
+        <select id="provider" class="input-control">
+          <option value="gemini">Google Gemini API</option>
+          <option value="custom">Custom endpoint</option>
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label for="endpoint">API endpoint</label>
+        <input id="endpoint" type="url" autocomplete="url" class="input-control" placeholder="https://generativelanguage.googleapis.com/v1beta">
+        <small id="endpointHint" class="hint"></small>
+      </div>
+
+      <div class="field-group">
+        <label for="apiKey">API key</label>
+        <div class="input-row">
+          <input id="apiKey" type="password" autocomplete="off" class="input-control" placeholder="Paste your API key">
+          <button id="toggleKeyBtn" type="button" class="btn-secondary">Show</button>
+        </div>
+        <small class="hint">Stored locally in this Chrome profile only, never synced.</small>
+      </div>
+
+      <div class="field-group">
+        <label for="model">Model</label>
+        <div class="input-row">
+          <input id="model" value="gemini-3.8-flash" autocomplete="off" class="input-control" placeholder="e.g. gemini-3.8-flash">
+          <button id="fetchModelsBtn" type="button" class="btn-secondary">Fetch models</button>
+        </div>
+        <select id="modelSelect" class="input-control" hidden style="margin-top: 6px;" aria-label="Available models"></select>
+        <small id="modelHint" class="hint">Fetch live models from your API key or type a model ID.</small>
+      </div>
+
+      <div class="btn-row">
+        <button id="saveSettings" type="button" class="btn-primary">Save settings</button>
+        <button id="testConnectionBtn" type="button" class="btn-secondary">Test connection</button>
+        <button id="forgetKey" type="button" class="btn-danger-text">Forget key</button>
+      </div>
+
+      <p id="settingsStatus" class="status-note" role="status"></p>
+    </div>
+  </main>
+
+  <dialog id="clearDialog" aria-labelledby="clearTitle">
+    <h2 id="clearTitle">Clear your profile?</h2>
+    <p>This removes the saved profile and fill history from this browser.</p>
+    <form method="dialog" class="btn-row">
+      <button class="btn-secondary" autofocus>Cancel</button>
+      <button class="btn-danger-text" value="clear">Clear profile</button>
+    </form>
+  </dialog>
+
+  <script type="module" src="panel.js"></script>
+</body>
+</html>

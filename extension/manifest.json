@@ -1,11 +1,14 @@
 {
   "manifest_version": 3,
-  "minimum_chrome_version":"106",
-  "name":"Job AI Filler",
-  "version":"1.0.0",
-  "description":"Review local profile matches and fill selected job application fields.",
-  "permissions":["activeTab","scripting","storage"],
-  "optional_host_permissions":["<all_urls>","https://generativelanguage.googleapis.com/*"],
-  "background":{"service_worker":"worker.js"},
-  "action":{"default_title":"Review application fields"}
+  "minimum_chrome_version": "106",
+  "name": "Job AI Filler",
+  "version": "1.0.0",
+  "description": "Review local profile matches and fill selected job application fields.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "optional_host_permissions": ["<all_urls>", "https://generativelanguage.googleapis.com/*"],
+  "background": { "service_worker": "worker.js", "type": "module" },
+  "action": {
+    "default_title": "Job AI Filler",
+    "default_popup": "panel.html"
+  }
 }

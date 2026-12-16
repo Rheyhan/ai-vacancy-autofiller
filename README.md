@@ -1,85 +1,59 @@
 # Job AI Filler
 
-A Chrome extension that fills job application forms from your own résumé data. It reads the form's fields, works out which fact from your profile belongs in each one, shows you the result for approval, and writes only the rows you tick.
+A Chrome extension that fills job applications from a saved résumé or profile. It matches common fields locally. You can also connect Gemini or a compatible custom endpoint for fields the local matcher misses.
 
-Your résumé can be JSON, TXT, or Markdown. The AI provider can be Google Gemini or any OpenAI-compatible endpoint. Nothing is submitted by the extension: Next and Submit stay yours.
+**Auto-fill is the default.** Choose **Review first** before scanning if you want to approve each answer. The extension remembers your choice.
 
-**New here? Read [GUIDE.md](GUIDE.md).** It covers installation, profile preparation, provider setup, the daily workflow, troubleshooting, and the safety rules.
+| Fill mode | Start with | What happens |
+|---|---|---|
+| **Auto-fill** | **Fill application** | Writes answers immediately and checks for newly visible fields for up to eight steps. With AI enabled, it can also click supported **Add** and **Save** buttons. |
+| **Review first** | **Scan & review** | Shows proposed answers for the current page. Edit, select or skip answers before writing them. |
 
-## Status
+## Install and try it
 
-| Area | State |
+1. In Chrome 106 or newer, open `chrome://extensions` and enable **Developer mode**.
+2. Click **Load unpacked** and select the project's `extension` folder. If you already loaded it, click **Reload** on the extension after updating the files.
+3. Open a job application and click the extension icon. Check the site name at the top of the popup.
+4. Click **Add profile**. Paste your details or import a `.txt`, `.json` or `.md` file, then click **Done**. See the [sample profile](GUIDE.md#sample-json-profile).
+5. For a first run, select **Review first** and click **Scan & review**. Allow site access if Chrome asks.
+6. Check **Matched** and **Unmatched**. Edit any answers, then click the fill button showing the number of selected fields. The total includes both groups.
+7. Check the application, attach files and handle **Next** and **Submit** yourself.
+
+See the [user guide](GUIDE.md) for the Auto-fill activity log, AI setup, troubleshooting and data removal.
+
+## Privacy and limitations
+
+- Leave **AI matching** off to use only local matches. **Save settings** enables AI matching. AI requests can include your full profile, field details and, in Auto-fill, page context and recent actions. A run may send multiple requests.
+- Chrome stores your profile, provider settings, API keys and latest Auto-fill results locally in plain text. **Edit profile → Clear profile** removes the profile and saved run. Use **Forget key** separately for each provider.
+- The scanner skips many sensitive fields, but labels vary. Leave identity numbers, financial details and other sensitive information out of the profile. Check all answers, especially dropdowns and AI-derived values.
+- Closing the popup does not stop Auto-fill. Use **Stop filling** to request a stop. Changes already made stay on the page.
+
+## Project files
+
+| File | Purpose |
 |---|---|
-| Field scanning, sensitive-field filter, review list, guarded fill, per-site permission prompt | Working |
-| Offline prefill for name, email, phone, city, LinkedIn, country | Working |
-| AI provider client: Gemini and OpenAI-compatible endpoints, endpoint validation, grounding checks | Written in `extension/suggest.js`, not called by the panel yet |
-| Provider settings block in the panel | Markup only. Save provider settings does nothing today |
-| Profile and key that survive a browser restart | Pending. Today they live in session storage and clear when Chrome exits |
-
-Until the AI step is wired in, Scan resolves fields by exact label matches and everything else stays blank.
-
-## Install
-
-1. Open `chrome://extensions`.
-2. Turn on Developer mode.
-3. Click Load unpacked and pick the `extension` folder in this project.
-
-Chrome 106 or newer.
-
-## Quick start
-
-1. Click the extension icon on a job application page.
-2. Paste or import your profile. JSON works best.
-3. Click Scan application, and allow access to that site when Chrome asks.
-4. Review the list. Each row shows the field's page section and label, the proposed value, and how it was decided.
-5. Edit or untick anything you disagree with.
-6. Click Fill selected fields.
-7. Check the page, attach your résumé file yourself, then press Next or Submit yourself.
-
-On a multi-step portal, click Scan again on each step. The extension only sees the step you are looking at.
-
-## What it will not do
-
-- Attach files. Chrome blocks scripts from setting a file input, so the résumé upload is always manual.
-- Write free-text answers such as "why this role". Values are reshaped from your profile, never composed.
-- Fill radio buttons, checkboxes, or multi-selects.
-- Overwrite a field that already has a value.
-- Submit, click Next, or navigate. There is no code path that does.
-
-## How the guard rails work
-
-- Scanning skips hidden, disabled, read-only, already-filled, and multi-select controls, and skips any field whose label mentions passwords, one-time codes, captchas, card numbers, passport or national id numbers, NIK, KTP, SSN, birth data, religion, gender, ethnicity, disability, sponsorship, work authorisation, salary, consent, signature, criminal record, or references. Those answers can never be produced, not even by mistake.
-- Every AI answer is re-checked locally against your profile. A value presented as a fact must appear inside the profile text. A value presented as derived must have all of its words present. Anything invented is discarded.
-- At write time each field is re-verified: same element, same label, same type, same options, value passing the input's own validation and length limit. A page that changed underneath the review list causes the fill to be abandoned rather than misapplied.
-- Page text is passed to the model as data. A form that tells the model to ignore its instructions changes nothing.
-
-## Files
-
-| File | Role |
-|---|---|
-| `extension/manifest.json` | Manifest V3. Permissions: `activeTab`, `scripting`, `storage`, with optional host permissions |
-| `extension/worker.js` | Toolbar click opens the panel |
-| `extension/panel.html`, `extension/panel.js` | Review UI: profile input, provider settings, scan, review rows, fill |
-| `extension/form.js` | Injected into the page. Scans fields, then writes only the approved values. Safety layer |
-| `extension/suggest.js` | Offline label matching, provider client, prompt, endpoint validation, grounding checks |
-| `test.py` | Playwright test |
-| `GUIDE.md` | User guide |
+| `extension/manifest.json` | Chrome Manifest V3 configuration and permissions |
+| `extension/panel.html`, `extension/panel.css`, `extension/panel.js` | Popup layout, styling, profile editor, settings and review workflow |
+| `extension/worker.js` | Background Auto-fill loop, progress and stop handling |
+| `extension/form.js` | Page scanning, control checks and form actions |
+| `extension/suggest.js` | Local matching, provider requests and answer checks |
+| `tests/form.test.mjs`, `tests/unit.test.mjs` | Form and matching tests |
+| `test.py` | Playwright browser integration test |
 
 ## Tests
 
+From the repository root, run both Node test suites with a recent Node.js release that supports ES module detection.
+
+```sh
+node --test tests/form.test.mjs tests/unit.test.mjs
 ```
-pip install playwright
-playwright install chromium
+
+To run the browser integration test with Python and Chromium, install Playwright first.
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
 python test.py
 ```
 
-It launches Chromium with the extension loaded, serves a fake application form, drives the panel, and checks review rendering and sensitive-field exclusion. It needs a local Chromium install. The AI path is tested against a stub provider, so no API key is required.
-
-## Data and privacy
-
-- The profile is held in `chrome.storage.session` today, and in `chrome.storage.local` once persistence lands. Local storage means this machine's Chrome profile folder, in plain text, never synced to your Google account.
-- Page access is granted per site and can be revoked in `chrome://extensions` under Details, Site access.
-- The only outbound request is the one made to the AI provider you configure, containing your profile text and the unresolved field labels. For a hosted provider, assume that content is read and retained on their side.
-- There is no analytics, no telemetry, and no remote code.
-
-Keep identity numbers, birth data, demographic answers, salary figures, and referee details out of the profile. The scan filter skips those fields, so the data cannot help, and it would be exposed to your provider for nothing.
+The browser test loads a temporary copy of the extension, opens a sample application and uses a stub provider. No live API key is required.
